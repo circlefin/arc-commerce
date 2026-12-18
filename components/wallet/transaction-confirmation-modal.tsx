@@ -37,19 +37,18 @@ import { CheckCircle, Clock, XCircle, ExternalLink, Copy } from "lucide-react";
 import { format } from "date-fns";
 import Link from "next/link";
 import { getNetworkName } from "@/lib/utils/chain-utils";
+import { serializeTransaction } from "@/lib/payments/serialize-transaction";
+import type { Database } from "@/types/supabase";
+
+type TransactionRow = Database["public"]["Tables"]["transactions"]["Row"];
 
 interface TransactionData {
   id: string;
-  amount_usdc?: number;
   usdcAmount: number;
-  tx_hash?: string;
   txHash: string;
   chainId: number;
-  chain?: string;
-  status: "pending" | "confirmed" | "failed" | "complete";
-  created_at?: string;
+  status: TransactionRow["status"];
   createdAt: string;
-  fee_usdc?: number;
   fee?: number;
   networkName?: string;
 }
@@ -68,26 +67,35 @@ const DetailRow = ({ label, value }: { label: string; value: React.ReactNode }) 
   </div>
 );
 
-export function TransactionConfirmationModal({
+export function TransactionConfirmationModal({ transaction, ...props }: TransactionConfirmationModalProps) {
+  if (!transaction || !props.isOpen) return null;
+
+  // Keep receipt polling, realtime updates and timestamps local to this purchase.
+  return <PurchaseConfirmation key={transaction.id} transaction={transaction} {...props} />;
+}
+
+function PurchaseConfirmation({
   isOpen,
   onClose,
   transaction,
   onRetry,
-}: TransactionConfirmationModalProps) {
+}: TransactionConfirmationModalProps & { transaction: TransactionData }) {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [realtimeTx, setRealtimeTx] = useState<TransactionData | null>(transaction);
+  const [tx, setTx] = useState(transaction);
 
   const { data: receipt, isSuccess: isReceiptConfirmed } = useWaitForTransactionReceipt({
-    hash: transaction?.txHash as `0x${string}` | undefined,
-    chainId: transaction?.chainId,
+    hash: transaction.txHash as `0x${string}`,
+    chainId: transaction.chainId,
     confirmations: 1,
     query: {
-      enabled: !!transaction && transaction.status === "pending",
+      enabled: tx.status === "pending",
     },
   });
 
   useEffect(() => {
-    if (!transaction || !isReceiptConfirmed || !receipt) return;
+    if (tx.status !== "pending" || !isReceiptConfirmed || !receipt) return;
+    const controller = new AbortController();
+    const { signal } = controller;
 
     const updateTransactionStatus = async () => {
       try {
@@ -95,48 +103,50 @@ export function TransactionConfirmationModal({
         // wallet's by a few seconds (409 = not confirmed there yet), so retry.
         let response: Response | undefined;
         for (let attempt = 0; attempt < 5; attempt++) {
+          if (signal.aborted) return;
           response = await fetch(`/api/transactions/${transaction.id}`, {
             method: "PATCH",
+            signal,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               status: "complete",
               txHash: transaction.txHash,
             }),
           });
-          if (response.status !== 409) break;
+          if (response.status !== 409 || attempt === 4) break;
           await new Promise((resolve) => setTimeout(resolve, 2000));
         }
 
-        if (response?.ok) {
-          const data = await response.json();
-          if (data.transaction) {
-            setRealtimeTx(prev => ({
-              ...prev!,
-              status: "complete",
-            }));
-            setLastUpdated(new Date());
-            toast.success("Transaction confirmed on-chain!", {
-              description: "Waiting for Circle to process...",
-            });
-          }
+        if (!response?.ok || signal.aborted) return;
+        const { transaction: update }: {
+          transaction?: Pick<TransactionData, "id" | "status"> & Partial<ReturnType<typeof serializeTransaction>>;
+        } = await response.json();
+        if (signal.aborted || update?.id !== transaction.id) return;
+
+        // Already-settled purchases only return an ID, status and timestamp.
+        setTx(prev => ({ ...prev, ...update, txHash: update.txHash ?? prev.txHash }));
+        setLastUpdated(new Date());
+        if (update.status === "complete" || update.status === "confirmed") {
+          toast.success("Transaction confirmed on-chain!");
         }
       } catch (error) {
+        if (signal.aborted) return;
         console.error("Failed to update transaction status:", error);
       }
     };
 
     updateTransactionStatus();
-  }, [transaction, isReceiptConfirmed, receipt]);
+    return () => controller.abort();
+  }, [transaction, tx.status, isReceiptConfirmed, receipt]);
 
   useEffect(() => {
-    if (!transaction || !isOpen) return;
-
     let channel: RealtimeChannel;
     let supabase: SupabaseClient;
     let isMounted = true;
 
     (async () => {
       const { createClient } = await import("@/lib/supabase/client");
+      if (!isMounted) return;
       supabase = createClient();
 
       channel = supabase
@@ -147,10 +157,16 @@ export function TransactionConfirmationModal({
           payload => {
             if (!isMounted) return;
 
-            const updatedTx = payload.new as TransactionData;
+            const updatedTx = payload.new as TransactionRow;
 
-            if (updatedTx.status !== transaction.status) {
-              setRealtimeTx(updatedTx);
+            if (updatedTx.id === transaction.id && updatedTx.status !== transaction.status) {
+              const update = serializeTransaction(updatedTx);
+              setTx(prev => ({
+                ...prev,
+                ...update,
+                txHash: update.txHash ?? prev.txHash,
+                fee: updatedTx.fee_usdc,
+              }));
               setLastUpdated(new Date());
 
               if (updatedTx.status === "confirmed" || updatedTx.status === "complete") {
@@ -176,7 +192,7 @@ export function TransactionConfirmationModal({
       isMounted = false;
       if (supabase && channel) supabase.removeChannel(channel);
     };
-  }, [transaction, isOpen]);
+  }, [transaction]);
 
   const copyToClipboard = async (text: string) => {
     try {
@@ -186,10 +202,6 @@ export function TransactionConfirmationModal({
       toast.error("Failed to copy");
     }
   };
-
-  const tx = realtimeTx || transaction;
-
-  if (!tx) return null;
 
   const statusConfig = {
     pending: {
@@ -236,7 +248,7 @@ export function TransactionConfirmationModal({
 
   const config = statusConfig[tx.status];
   const StatusIcon = config.icon;
-  const networkName = tx.networkName || getNetworkName(tx.chainId || Number(tx.chain));
+  const networkName = tx.networkName || getNetworkName(tx.chainId);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -268,18 +280,18 @@ export function TransactionConfirmationModal({
 
             <DetailRow
               label="Credits Purchased"
-              value={`${tx.usdcAmount || tx.amount_usdc} credits`}
+              value={`${tx.usdcAmount} credits`}
             />
 
             <DetailRow
               label="USDC Amount"
-              value={`$${tx.usdcAmount || tx.amount_usdc}`}
+              value={`$${tx.usdcAmount}`}
             />
 
-            {typeof tx.fee_usdc === "number" && tx.fee_usdc > 0 && (
+            {typeof tx.fee === "number" && tx.fee > 0 && (
               <DetailRow
                 label="Network Fee"
-                value={`$${(tx.fee || tx.fee_usdc).toFixed(2)}`}
+                value={`$${tx.fee.toFixed(2)}`}
               />
             )}
 
@@ -296,7 +308,7 @@ export function TransactionConfirmationModal({
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs">
                     {(() => {
-                      const hash = tx.tx_hash || tx.txHash;
+                      const hash = tx.txHash;
                       if (!hash) return "N/A";
                       return `${hash.slice(0, 10)}...${hash.slice(-8)}`;
                     })()}
@@ -305,7 +317,7 @@ export function TransactionConfirmationModal({
                     variant="ghost"
                     size="sm"
                     className="h-6 w-6 p-0"
-                    onClick={() => copyToClipboard(tx.txHash || tx.tx_hash || "")}
+                    onClick={() => copyToClipboard(tx.txHash)}
                   >
                     <Copy className="w-3 h-3" />
                   </Button>
@@ -316,7 +328,7 @@ export function TransactionConfirmationModal({
             <DetailRow
               label="Timestamp"
               value={(() => {
-                const timestamp = tx.created_at || tx.createdAt;
+                const timestamp = tx.createdAt;
                 if (!timestamp) return "N/A";
                 try {
                   return format(new Date(timestamp), "PPpp");
@@ -337,7 +349,7 @@ export function TransactionConfirmationModal({
 
         <div className="flex flex-col gap-2">
           <Button asChild variant="outline" className="w-full">
-            <Link href={`https://testnet.arcscan.app/tx/${tx.txHash || tx.tx_hash}`} target="_blank" rel="noopener noreferrer">
+            <Link href={`https://testnet.arcscan.app/tx/${tx.txHash}`} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="w-4 h-4 mr-2" />
               View on Explorer
             </Link>
