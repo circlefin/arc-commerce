@@ -37,10 +37,14 @@ import { CheckCircle, Clock, XCircle, ExternalLink, Copy } from "lucide-react";
 import { format } from "date-fns";
 import Link from "next/link";
 import { getNetworkName } from "@/lib/utils/chain-utils";
+import { serializeTransaction } from "@/lib/payments/serialize-transaction";
+import type { Database } from "@/types/supabase";
+
+type TransactionRow = Database["public"]["Tables"]["transactions"]["Row"];
 
 interface TransactionData {
   id: string;
-  amount_usdc?: number;
+  credits: number;
   usdcAmount: number;
   tx_hash?: string;
   txHash: string;
@@ -110,10 +114,14 @@ export function TransactionConfirmationModal({
         if (response?.ok) {
           const data = await response.json();
           if (data.transaction) {
-            setRealtimeTx(prev => ({
-              ...prev!,
-              status: "complete",
-            }));
+            setRealtimeTx(prev => {
+              const current = prev?.id === transaction.id ? prev : transaction;
+              return {
+                ...current,
+                credits: data.transaction.credits ?? current.credits,
+                status: "complete",
+              };
+            });
             setLastUpdated(new Date());
             toast.success("Transaction confirmed on-chain!", {
               description: "Waiting for Circle to process...",
@@ -147,15 +155,23 @@ export function TransactionConfirmationModal({
           payload => {
             if (!isMounted) return;
 
-            const updatedTx = payload.new as TransactionData;
+            const updatedTx = payload.new as TransactionRow;
 
             if (updatedTx.status !== transaction.status) {
-              setRealtimeTx(updatedTx);
+              const update = serializeTransaction(updatedTx);
+              const credits = updatedTx.credit_amount == null ? transaction.credits : update.credits;
+              setRealtimeTx({
+                ...transaction,
+                ...update,
+                credits,
+                txHash: update.txHash ?? transaction.txHash,
+                fee_usdc: updatedTx.fee_usdc,
+              });
               setLastUpdated(new Date());
 
               if (updatedTx.status === "confirmed" || updatedTx.status === "complete") {
                 toast.success("Transaction confirmed!", {
-                  description: `${updatedTx.amount_usdc} credits added to your account.`,
+                  description: `${credits} credits added to your account.`,
                 });
               } else if (updatedTx.status === "failed") {
                 toast.error("Transaction failed", {
@@ -187,7 +203,7 @@ export function TransactionConfirmationModal({
     }
   };
 
-  const tx = realtimeTx || transaction;
+  const tx = realtimeTx?.id === transaction?.id ? realtimeTx : transaction;
 
   if (!tx) return null;
 
@@ -268,12 +284,12 @@ export function TransactionConfirmationModal({
 
             <DetailRow
               label="Credits Purchased"
-              value={`${tx.usdcAmount || tx.amount_usdc} credits`}
+              value={`${tx.credits} credits`}
             />
 
             <DetailRow
               label="USDC Amount"
-              value={`$${tx.usdcAmount || tx.amount_usdc}`}
+              value={`$${tx.usdcAmount}`}
             />
 
             {typeof tx.fee_usdc === "number" && tx.fee_usdc > 0 && (
