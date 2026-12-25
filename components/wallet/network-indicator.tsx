@@ -18,7 +18,7 @@
 
 "use client";
 
-import type { Chain } from "viem";
+import { arcTestnet } from "@/lib/wagmi/config";
 import { useNetworkSupport } from "@/lib/wagmi/useNetworkSupport";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,23 +29,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-const arcTestnet = {
-  id: 5042002,
-  name: "Arc Testnet",
-  nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
-  rpcUrls: {
-    default: { http: ["https://rpc.testnet.arc.network"] },
-  },
-  blockExplorers: {
-    default: { name: "Arcscan", url: "https://testnet.arcscan.app/" },
-  },
-  contracts: {
-    multicall3: {
-      address: "0xca11bde05977b3631167028862be2a173976ca11",
-    },
-  },
-} as const satisfies Chain
 
 export function NetworkIndicator() {
   const {
