@@ -31,13 +31,14 @@ import {
   optimismSepolia,
 } from "wagmi/chains";
 import { injected } from "wagmi/connectors";
+import { CHAIN_DB_TO_RPC } from "@/lib/chains";
 
-const arcTestnet = {
+export const arcTestnet = {
   id: 5042002,
   name: "Arc Testnet",
   nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
   rpcUrls: {
-    default: { http: ["https://rpc.testnet.arc.network"] },
+    default: { http: [CHAIN_DB_TO_RPC["ARC-TESTNET"]] },
   },
   blockExplorers: {
     default: { name: "Arcscan", url: "https://testnet.arcscan.app/" },
