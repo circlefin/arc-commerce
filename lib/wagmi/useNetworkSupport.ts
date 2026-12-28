@@ -19,15 +19,12 @@
 "use client";
 
 import { useMemo } from "react";
-import { useAccount, useChainId, useSwitchChain } from "wagmi";
+import { useAccount, useSwitchChain } from "wagmi";
+import type { Chain } from "wagmi/chains";
 import { SUPPORTED_CHAINS } from "@/lib/wagmi/config";
 
-const MAINNET_CHAINS = SUPPORTED_CHAINS.filter(
-  (c) => !/sepolia|amoy/i.test(c.name.toLowerCase())
-);
-const TESTNET_CHAINS = SUPPORTED_CHAINS.filter((c) =>
-  /sepolia|amoy/i.test(c.name.toLowerCase())
-);
+const MAINNET_CHAINS = SUPPORTED_CHAINS.filter((c: Chain) => !c.testnet);
+const TESTNET_CHAINS = SUPPORTED_CHAINS.filter((c: Chain) => c.testnet);
 
 export interface NetworkStatus {
   isConnected: boolean;
@@ -44,8 +41,7 @@ export interface NetworkStatus {
 }
 
 export function useNetworkSupport(): NetworkStatus {
-  const { isConnected } = useAccount();
-  const chainId = useChainId();
+  const { isConnected, chainId } = useAccount();
   const { switchChainAsync, isPending: isSwitching } = useSwitchChain();
 
   const supportedChainIds = useMemo(

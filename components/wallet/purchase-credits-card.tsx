@@ -19,8 +19,9 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { useAccount, useChainId, useWriteContract } from "wagmi";
+import { useAccount, useWriteContract } from "wagmi";
 import { BaseError, erc20Abi } from "viem";
+import { CHAIN_TO_CHAIN_NAME, SUPPORTED_CHAINS, isCreditPurchaseChain } from "@/lib/chains";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -40,10 +41,12 @@ import { TransactionConfirmationModal } from "@/components/wallet/transaction-co
 import { USDC_PER_CREDIT, microToUsdc } from "@/lib/payments/credits";
 
 const presetUsdcAmounts = [10, 25, 50, 100];
+const purchaseNetworks = new Intl.ListFormat("en", { type: "disjunction" }).format(
+  SUPPORTED_CHAINS.map((id) => CHAIN_TO_CHAIN_NAME[id])
+);
 
 export function PurchaseCreditsCard() {
-  const { address, isConnected } = useAccount();
-  const chainId = useChainId();
+  const { address, isConnected, chainId } = useAccount();
   const {
     usdcAddress,
     balance,
@@ -105,12 +108,13 @@ export function PurchaseCreditsCard() {
       ? balance >= requiredUsdcMicro
       : false;
 
+  const canPurchaseOnChain = isCreditPurchaseChain(chainId) && !!usdcAddress;
   const buttonDisabled =
     !isConnected ||
+    !canPurchaseOnChain ||
     !hasSufficientBalance ||
     creditsToPurchase <= 0 ||
     !destination ||
-    !usdcAddress ||
     isSubmitting ||
     isBalanceLoading;
 
@@ -127,9 +131,9 @@ export function PurchaseCreditsCard() {
       });
       return;
     }
-    if (!usdcAddress) {
+    if (!canPurchaseOnChain) {
       toast.error("Unsupported network", {
-        description: "USDC not supported on current chain.",
+        description: "Switch to a supported network to purchase credits.",
       });
       return;
     }
@@ -143,6 +147,7 @@ export function PurchaseCreditsCard() {
     setIsSubmitting(true);
     try {
       const txHash = await writeContractAsync({
+        chainId,
         address: usdcAddress,
         abi: erc20Abi,
         functionName: "transfer",
@@ -273,7 +278,12 @@ microToUsdc(requiredUsdcMicro),
                 Destination address not configured.
               </div>
             )}
-            {!hasSufficientBalance && isConnected && !isBalanceLoading && (
+            {isConnected && !canPurchaseOnChain && (
+              <div className="text-amber-600 text-center pt-2">
+                To purchase credits, switch to {purchaseNetworks}.
+              </div>
+            )}
+            {isConnected && canPurchaseOnChain && !hasSufficientBalance && !isBalanceLoading && (
               <div className="text-amber-600 text-center pt-2">
                 Insufficient USDC balance.
               </div>

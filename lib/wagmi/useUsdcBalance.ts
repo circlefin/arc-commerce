@@ -19,7 +19,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useAccount, useChainId, useReadContract } from "wagmi";
+import { useAccount, useReadContract } from "wagmi";
 import { erc20Abi, formatUnits } from "viem";
 import { getUsdcAddress } from "@/lib/wagmi/usdcAddresses";
 
@@ -34,8 +34,7 @@ export interface UsdcBalanceResult {
 }
 
 export function useUsdcBalance(): UsdcBalanceResult {
-  const { address, isConnected } = useAccount();
-  const chainId = useChainId();
+  const { address, isConnected, chainId } = useAccount();
 
   const usdcAddress = getUsdcAddress(chainId);
   const unsupported = Boolean(chainId && !usdcAddress);

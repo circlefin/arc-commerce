@@ -39,6 +39,11 @@ export const SUPPORTED_CHAINS = [
   SupportedChainId.ARC_TESTNET
 ];
 
+// Wallet connections are allowed on more networks than credit purchases.
+export function isCreditPurchaseChain(chainId: unknown): chainId is SupportedChainId {
+  return typeof chainId === "number" && SUPPORTED_CHAINS.includes(chainId);
+}
+
 export const CHAIN_IDS_TO_USDC_ADDRESSES: Record<number, Hex> = {
   [SupportedChainId.ETH_SEPOLIA]: "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238",
   [SupportedChainId.AVAX_FUJI]: "0x5425890298aed601595a70AB815c96711a31Bc65",
