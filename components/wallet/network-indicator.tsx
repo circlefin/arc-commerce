@@ -20,6 +20,7 @@
 
 import type { Chain } from "viem";
 import { useNetworkSupport } from "@/lib/wagmi/useNetworkSupport";
+import { isCreditPurchaseChain } from "@/lib/chains";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -53,6 +54,7 @@ export function NetworkIndicator() {
     isSupported,
     currentChainName,
     currentChainId,
+    testnets,
     trySwitch,
   } = useNetworkSupport();
 
@@ -75,6 +77,17 @@ export function NetworkIndicator() {
           >
             {arcTestnet.name}
           </DropdownMenuItem>
+          {testnets
+            .filter(({ id }) => id !== arcTestnet.id && isCreditPurchaseChain(id))
+            .map(({ id, name }) => (
+              <DropdownMenuItem
+                key={id}
+                disabled={id === currentChainId}
+                onClick={() => trySwitch(id)}
+              >
+                {name}
+              </DropdownMenuItem>
+            ))}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

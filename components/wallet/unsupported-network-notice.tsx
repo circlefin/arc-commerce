@@ -20,6 +20,7 @@
 
 import { AlertTriangle, Info } from "lucide-react";
 import { useNetworkSupport } from "@/lib/wagmi/useNetworkSupport";
+import { isCreditPurchaseChain } from "@/lib/chains";
 import { DEFAULT_CHAIN } from "@/lib/wagmi/config";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,9 +38,7 @@ export function UnsupportedNetworkNotice() {
   } = useNetworkSupport();
   const [dismissed, setDismissed] = useState(false);
 
-  const isOnDefaultChain = currentChainId === DEFAULT_CHAIN.id;
-
-  if (!isConnected || dismissed || (isSupported && isOnDefaultChain)) {
+  if (!isConnected || dismissed || isCreditPurchaseChain(currentChainId)) {
     return null;
   }
 
@@ -52,7 +51,7 @@ export function UnsupportedNetworkNotice() {
       <AlertDescription>
         <p>
           {isSupported
-            ? `This app works best on ${DEFAULT_CHAIN.name}. Please switch to continue.`
+            ? "Credit purchases are unavailable on this network."
             : unsupportedReason ||
               "You are connected to a network that this app does not support."}
         </p>

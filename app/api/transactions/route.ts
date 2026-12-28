@@ -20,7 +20,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAddress } from "viem";
 import { supabaseAdminClient } from "@/lib/supabase/admin-client";
 import { createClient as createServerSupabase } from "@/lib/supabase/server";
-import { SUPPORTED_CHAINS } from "@/lib/chains";
+import { isCreditPurchaseChain } from "@/lib/chains";
 import { USDC_PER_CREDIT, isPriceConsistent } from "@/lib/payments/credits";
 import {
   getPrimaryDestinationAddress,
@@ -86,8 +86,7 @@ export async function POST(req: NextRequest) {
       usdcAmount <= 0 ||
       typeof txHash !== "string" ||
       !TX_HASH_PATTERN.test(txHash) ||
-      typeof chainId !== "number" ||
-      !SUPPORTED_CHAINS.includes(chainId) ||
+      !isCreditPurchaseChain(chainId) ||
       typeof walletAddress !== "string" ||
       !isAddress(walletAddress, { strict: false }) ||
       (destinationAddress !== undefined &&

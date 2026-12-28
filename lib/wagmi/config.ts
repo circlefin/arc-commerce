@@ -21,6 +21,7 @@ import {
   type Chain,
   mainnet,
   sepolia,
+  avalancheFuji,
   base,
   baseSepolia,
   polygon,
@@ -35,6 +36,7 @@ import { injected } from "wagmi/connectors";
 const arcTestnet = {
   id: 5042002,
   name: "Arc Testnet",
+  testnet: true,
   nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
   rpcUrls: {
     default: { http: ["https://rpc.testnet.arc.network"] },
@@ -56,6 +58,7 @@ export const SUPPORTED_CHAINS = [
   arbitrum,
   optimism,
   sepolia,
+  avalancheFuji,
   baseSepolia,
   polygonAmoy,
   arbitrumSepolia,
@@ -75,6 +78,7 @@ export const wagmiConfig = createConfig({
     [arbitrum.id]: http(),
     [optimism.id]: http(),
     [sepolia.id]: http(),
+    [avalancheFuji.id]: http(),
     [baseSepolia.id]: http(),
     [polygonAmoy.id]: http(),
     [arbitrumSepolia.id]: http(),

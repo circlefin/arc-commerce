@@ -22,12 +22,11 @@ import {
   polygon,
   arbitrum,
   optimism,
-  baseSepolia,
-  sepolia,
   polygonAmoy,
   arbitrumSepolia,
   optimismSepolia,
 } from "wagmi/chains";
+import { CHAIN_IDS_TO_USDC_ADDRESSES } from "@/lib/chains";
 
 export const USDC_ADDRESSES: Record<number, `0x${string}`> = {
   // Mainnets
@@ -36,13 +35,12 @@ export const USDC_ADDRESSES: Record<number, `0x${string}`> = {
   [polygon.id]: "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174",
   [arbitrum.id]: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
   [optimism.id]: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
-  // Testnets
-  [baseSepolia.id]: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-  [sepolia.id]: "0xd6c3a3a6B523b3f30c1e03DF621cBe03b12E0A35",
+  // Other testnets
   [polygonAmoy.id]: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
   [arbitrumSepolia.id]: "0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d",
   [optimismSepolia.id]: "0x09D1D7d6b9d4B4b0597F64E299fB2C89F76DdF24",
-  5042002: "0x3600000000000000000000000000000000000000",
+  // Purchases must use the same token as the server's transfer verifier.
+  ...CHAIN_IDS_TO_USDC_ADDRESSES,
 };
 
 export function getUsdcAddress(chainId?: number) {

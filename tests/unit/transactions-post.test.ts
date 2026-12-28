@@ -18,7 +18,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { SupportedChainId } from "@/lib/chains";
+import { SUPPORTED_CHAINS, SupportedChainId } from "@/lib/chains";
 import { jsonRequest, queryBuilder, queueTables } from "../helpers/supabase-mock";
 
 const admin = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }));
@@ -76,6 +76,7 @@ describe("POST /api/transactions", () => {
     ["a malformed hash", { txHash: "0x1234" }],
     ["a non-hex hash", { txHash: `0x${"zz".repeat(32)}` }],
     ["an unsupported chain", { chainId: 1 }],
+    ["a string chain ID", { chainId: String(validBody.chainId) }],
     ["a non-address wallet", { walletAddress: "0xabc" }],
     ["zero credits", { credits: 0, usdcAmount: 0 }],
     ["negative credits", { credits: -5, usdcAmount: -5 }],
@@ -103,14 +104,14 @@ describe("POST /api/transactions", () => {
     expect(await res.json()).toEqual({ error: "Destination is not a platform wallet" });
   });
 
-  it("records a pending row with a lower-cased hash and never credits", async () => {
-    const insert = queryBuilder({ data: inserted });
+  it.each(SUPPORTED_CHAINS)("records a pending row on chain %i and never credits", async (chainId) => {
+    const insert = queryBuilder({ data: { ...inserted, chain: String(chainId) } });
     queueTables(admin, {
       admin_wallets: [queryBuilder({ data: [{ id: "w1" }] })],
       transactions: [insert],
     });
 
-    const res = await call(validBody);
+    const res = await call({ ...validBody, chainId });
     expect(res.status).toBe(201);
 
     const row = insert.insert.mock.calls[0][0];
@@ -118,7 +119,8 @@ describe("POST /api/transactions", () => {
       transaction_type: "USER",
       user_id: "user-1",
       tx_hash: HASH.toLowerCase(),
-      idempotency_key: `${SupportedChainId.ARC_TESTNET}:${HASH.toLowerCase()}`,
+      chain: String(chainId),
+      idempotency_key: `${chainId}:${HASH.toLowerCase()}`,
       status: "pending",
       credit_amount: 10,
       exchange_rate: 1,
