@@ -40,7 +40,7 @@ import {
 import { Database } from "@/types/supabase";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { chainNameToId, getExplorerUrl } from "@/lib/utils/chain-utils";
+import { getExplorerUrl } from "@/lib/utils/chain-utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -277,15 +277,12 @@ export const columns: ColumnDef<typeof features, Wallet>[] = [
       const address = row.original.address;
       const chain = row.original.chain;
 
-      const chainId = chain ? chainNameToId(chain) : undefined;
-      const explorerUrl = chainId
-        ? getExplorerUrl(chainId, undefined, address)
-        : `https://testnet.arcscan.app/address/${address}`;
+      const explorerUrl = getExplorerUrl(chain, undefined, address);
 
       return (
         <CopyableCell
           value={address}
-          href={explorerUrl || `https://testnet.arcscan.app/address/${address}`}
+          href={explorerUrl ?? undefined}
         />
       );
     },
