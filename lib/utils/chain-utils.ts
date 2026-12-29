@@ -43,8 +43,13 @@ export function chainIdToName(chainId: number): string | undefined {
   return chainIdToNameMap[chainId];
 }
 
-export function getExplorerUrl(chainId: string | number, txHash?: string, address?: string): string | null {
-  const numericChainId = typeof chainId === 'string' ? parseInt(chainId, 10) : chainId;
+export function getExplorerUrl(chainId: string | number | null | undefined, txHash?: string, address?: string): string | null {
+  if (chainId == null) return null;
+  // Wallets use Circle chain names; transaction rows also use decimal IDs.
+  const numericChainId = typeof chainId === "string" && !/^\d+$/.test(chainId)
+    ? chainNameToId(chainId)
+    : Number(chainId);
+  if (typeof numericChainId !== "number") return null;
 
   const explorerBaseUrls: Record<number, string> = {
     [SupportedChainId.ETH_SEPOLIA]: "https://sepolia.etherscan.io",

@@ -72,7 +72,7 @@ export const columns: ColumnDef<typeof features, AdminTransaction>[] = [
       return (
         <CopyableCell
           value={address}
-          href={explorerUrl || `https://testnet.arcscan.app/address/${address}`}
+          href={explorerUrl ?? undefined}
         />
       );
     },
